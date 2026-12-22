@@ -72,7 +72,11 @@ TEXTS: dict[str, dict[str, str]] = {
             "wyniki SPF/DKIM/DMARC i wersja programu. Bez treści, tematu, adresów, "
             "linków i załączników."
         ),
-        "feedback_sent": "Ocena wyniku przekazana do wysyłki. Lokalna kopia nie jest tworzona.",
+        "feedback_sending": "Wysyłanie oceny wyniku…",
+        "feedback_sent": "Ocena wyniku wysłana. Lokalna kopia nie jest tworzona.",
+        "feedback_failed": "Nie udało się wysłać oceny. Nie została zapisana. Sprawdź połączenie i spróbuj później.",
+        "send_failed_title": "Nie wysłano",
+        "rating_failed": "Nie udało się wysłać oceny programu. Nie została zapisana.",
         "tab_headers": "Nagłówki",
         "tab_auth": "Uwierzytelnienie",
         "tab_urls": "Linki",
@@ -260,7 +264,11 @@ TEXTS: dict[str, dict[str, str]] = {
             "SPF/DKIM/DMARC results and app version. No body, subject, addresses, "
             "links or attachments."
         ),
-        "feedback_sent": "Feedback queued for submission. No local copy is created.",
+        "feedback_sending": "Sending your feedback…",
+        "feedback_sent": "Feedback sent. No local copy is created.",
+        "feedback_failed": "Your feedback could not be sent and was not saved. Check the connection and try again later.",
+        "send_failed_title": "Not sent",
+        "rating_failed": "Your rating could not be sent and was not saved.",
         "tab_headers": "Headers",
         "tab_auth": "Authentication",
         "tab_urls": "URLs",

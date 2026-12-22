@@ -282,9 +282,18 @@ class DropArea(QFrame):
 
 
 
+def _delivered(submit, **kwargs) -> bool:
+    """Run a cloud submit call; any failure means "not delivered"."""
+    try:
+        return bool(submit(**kwargs))
+    except Exception:  # reported to the user by the caller
+        return False
+
+
 class AppRatingDialog(QDialog):
     def __init__(self, parent=None, language: str = "pl") -> None:
         super().__init__(parent)
+        self._language = language
         t = lambda key: text(language, key)  # noqa: E731
         self.setWindowTitle(t("rating_title"))
         self.setModal(True)
@@ -338,14 +347,19 @@ class AppRatingDialog(QDialog):
         layout.addWidget(skip)
 
     def _choose_rating(self, rating: int) -> None:
+        t = lambda key: text(self._language, key)  # noqa: E731
         for index, button in enumerate(self._star_buttons, start=1):
             button.setText("★" if index <= rating else "☆")
 
-        threading.Thread(
-            target=submit_app_rating_cloud,
-            kwargs={"rating": rating, "app_version": __version__},
-            daemon=True,
-        ).start()
+        # Sent right here: this dialog opens while the app is closing, so a
+        # background thread would be killed before it could finish or report.
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            sent = _delivered(submit_app_rating_cloud, rating=rating, app_version=__version__)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not sent:
+            QMessageBox.warning(self, t("send_failed_title"), t("rating_failed"))
         self.accept()
 
 
@@ -427,6 +441,9 @@ def _auth_level(value) -> str:
 
 
 class MainWindow(QMainWindow):
+
+    _feedback_done = Signal(object, bool)
+
     def __init__(self, language: str | None = None) -> None:
         super().__init__()
 
@@ -434,6 +451,7 @@ class MainWindow(QMainWindow):
             language or os.environ.get("PHISHING_INSPECTOR_LANG")
         )
         self._analysis_thread: QThread | None = None
+        self._feedback_done.connect(self._on_feedback_done)
         self._analysis_worker: _AnalysisWorker | None = None
 
         self.setWindowTitle("Phishing Inspector")
@@ -1373,24 +1391,38 @@ class MainWindow(QMainWindow):
         attachment_codes = sorted({c for a in self._analysis.attachments for c in a.rule_codes})
         self._log_event("NETWORK", "Not transmitted: message body, subject, sender/recipient addresses, full URLs, attachment contents, attachment hashes, source file path.", "detailed")
 
-        threading.Thread(
-            target=submit_scan_feedback_cloud,
-            kwargs={
-                "verdict": self._analysis.verdict,
-                "score": self._analysis.score,
-                "feedback": str(value),
-                "app_version": __version__,
-                "authentication": self._analysis.authentication or {},
-                "finding_codes": list(self._analysis.rule_codes),
-                "url_rule_codes": url_codes,
-                "attachment_rule_codes": attachment_codes,
-            },
-            daemon=True,
-        ).start()
+        analysis = self._analysis
+        payload = {
+            "verdict": analysis.verdict,
+            "score": analysis.score,
+            "feedback": str(value),
+            "app_version": __version__,
+            "authentication": analysis.authentication or {},
+            "finding_codes": list(analysis.rule_codes),
+            "url_rule_codes": url_codes,
+            "attachment_rule_codes": attachment_codes,
+        }
 
-        self.statusBar().showMessage(self._t("feedback_sent"))
+        def send() -> None:
+            sent = _delivered(submit_scan_feedback_cloud, **payload)
+            try:
+                self._feedback_done.emit(analysis, sent)
+            except RuntimeError:  # window already destroyed
+                pass
 
         self.feedback_save_button.setEnabled(False)
+        self.statusBar().showMessage(self._t("feedback_sending"))
+        threading.Thread(target=send, daemon=True).start()
+
+    def _on_feedback_done(self, analysis, sent: bool) -> None:
+        if sent:
+            self.statusBar().showMessage(self._t("feedback_sent"))
+            return
+        self.statusBar().showMessage(self._t("feedback_failed"))
+        # The choice stays selected so the user can retry, unless the result changed meanwhile.
+        if analysis is self._analysis and self.feedback_buttons.checkedButton() is not None:
+            self.feedback_save_button.setEnabled(True)
+        QMessageBox.warning(self, self._t("send_failed_title"), self._t("feedback_failed"))
 
     def closeEvent(self, event) -> None:
         if self._analysis_thread is not None:
