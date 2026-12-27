@@ -8,10 +8,12 @@ dependencies = [
     "reportlab>=4.0",
     "tldextract>=5.1",
     "py7zr>=0.20",
+    # Minimalne wersje bez znanych podatnosci (zaleznosci posrednie, audyt 2026-12-27)
+    "filelock>=4.3.0",
 ]
 
 [project.optional-dependencies]
-msg = ["extract-msg>=0.48"]
+msg = ["extract-msg>=0.48", "soupsieve>=4.0.0"]
 dns = ["dnspython>=2.4"]
 dev = ["pytest>=8", "pyinstaller>=6"]
 
