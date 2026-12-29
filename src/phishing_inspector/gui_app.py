@@ -1417,8 +1417,13 @@ class MainWindow(QMainWindow):
         if not filename:
             return
 
-        report = build_report_model(self._analysis, self.language)
-        write_pdf_report(report, filename)
+        try:
+            report = build_report_model(self._analysis, self.language)
+            write_pdf_report(report, filename)
+        except Exception:
+            # Parser exceptions can contain message content. Do not display it.
+            QMessageBox.critical(self, self._t("export_pdf_title"), self._t("pdf_export_error"))
+            return
         self.statusBar().showMessage(self._t("pdf_exported", path=filename))
 
     def _export_html(self) -> None:
